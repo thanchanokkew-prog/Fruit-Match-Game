@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fruit Match Game 🍎🍌🍇</title>
+  <style>
+    :root{
+      --bg1:#ffecd2; /* soft peach */
+      --bg2:#fcb69f; /* soft orange */
+      --card:#ffffff;
+      --accent:#ff6b6b;
+      --accent2:#4dabf7;
+      --success:#2ecc71;
+      --warning:#f39c12;
+      --text:#2d3436;
+    }
+    html,body{height:100%;margin:0;font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:linear-gradient(135deg,var(--bg1),var(--bg2));color:var(--text);}    
+    .wrap{max-width:1100px;margin:0 auto;padding:16px 20px 28px;}
+
+    /* Title */
+    .title{
+      font-size: clamp(26px, 3.4vw, 44px);
+      font-weight: 800;
+      letter-spacing:.5px;
+      display:flex;align-items:center;gap:12px;
+      color:#1f2937;
+      text-shadow: 0 2px 0 rgba(255,255,255,.5);
+    }
+    .title .badge{font-size:.55em;background:#fff3; padding:6px 10px;border-radius:999px;border:2px solid #fff6}
+
+    /* HUD */
+    .hud{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;margin-top:8px}
+    .panel{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.6);backdrop-filter: blur(4px);padding:10px 14px;border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.07)}
+    .stat{font-size: clamp(16px, 2.2vw, 22px);font-weight:700}
+    .hearts{font-size: clamp(18px, 2.6vw, 28px)}
+    .hint{font-size:14px;opacity:.9}
+    .btn{border:none;border-radius:14px;padding:10px 14px;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.1);transition:transform .05s ease}
+    .btn:active{transform:translateY(1px)}
+    .btn.primary{background:var(--accent2);color:#fff}
+    .btn.ghost{background:#fff;color:#222}
+
+    /* Boards */
+    .boards{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+    @media (max-width: 780px){
+      .boards{grid-template-columns:1fr}
+    }
+
+    .board{background:rgba(255,255,255,.65);backdrop-filter: blur(4px);border-radius:20px;padding:14px;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+    .board h3{margin:6px 8px 12px;font-size:20px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:12px}
+
+    .card{user-select:none;background:var(--card);border-radius:18px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;padding:10px 8px;min-height:92px;border:3px solid transparent;box-shadow:0 6px 18px rgba(0,0,0,.07);cursor:pointer;transition:transform .08s ease, box-shadow .2s ease, border-color .15s}
+    .card:hover{box-shadow:0 8px 20px rgba(0,0,0,.12)}
+    .card.emoji{font-size:44px}
+    .card.word{font-size:18px;font-weight:800}
+    .card .th{font-size:14px;opacity:.8;font-weight:600}
+    .selected{border-color: var(--accent2)}
+    .matched{opacity:.35;filter:grayscale(.1);pointer-events:none}
+    .shake{animation: shake .35s ease}
+    @keyframes shake{0%{transform:translateX(0)}25%{transform:translateX(-4px)}50%{transform:translateX(4px)}75%{transform:translateX(-2px)}100%{transform:translateX(0)}}
+
+    /* Overlay */
+    .overlay{position:fixed;inset:0;background:linear-gradient(135deg,#ffffffee,#ffffffcc);display:flex;align-items:center;justify-content:center;z-index:10}
+    .modal{width:min(720px,92vw);background:#fff;border-radius:26px;padding:24px 20px;box-shadow:0 18px 60px rgba(0,0,0,.18);text-align:center}
+    .modal h1{font-size: clamp(26px, 4vw, 40px);margin:4px 0 12px}
+    .modal p{margin:6px 0}
+    .rules{background:#f8fafc;border:2px dashed #e5e7eb;border-radius:16px;text-align:left;padding:12px 14px;margin:14px 0;font-size:16px}
+
+    /* Toast */
+    .toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);background:#fff;border-radius:999px;padding:10px 16px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.12);opacity:0;transition:opacity .2s, transform .2s;z-index:20}
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(4px)}
+
+    /* Footer hint */
+    .footer{margin-top:18px;font-size:14px;opacity:.9}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="title">🎮 Fruit Match Game <span class="badge">A1–A2</span></div>
+
+    <div class="hud">
+      <div class="panel">
+        <div class="stat">Score: <span id="score">0</span></div>
+        <div class="stat">• High: <span id="high">0</span></div>
+        <div class="stat">• Round: <span id="round">1</span></div>
+      </div>
+      <div class="panel">
+        <div class="hearts" id="lives">❤️❤️❤️</div>
+      </div>
+      <div class="panel">
+        <button class="btn ghost" id="btn-hint">Hint: EN/TH</button>
+        <button class="btn primary" id="btn-restart">↻ Retry</button>
+      </div>
+    </div>
+
+    <div class="boards">
+      <div class="board">
+        <h3>🍎 Fruits (รูปผลไม้)</h3>
+        <div id="emojiGrid" class="grid" aria-label="Fruit emojis"></div>
+      </div>
+      <div class="board">
+        <h3>🔤 Words (คำศัพท์ + แปลไทย)</h3>
+        <div id="wordGrid" class="grid" aria-label="English words with Thai"></div>
+      </div>
+    </div>
+
+    <div class="footer hint">Match the fruit to the English word • จับคู่ผลไม้กับคำศัพท์ภาษาอังกฤษให้ถูกต้อง</div>
+  </div>
+
+  <!-- Overlays -->
+  <div id="startOverlay" class="overlay" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h1>🍓 Welcome! ยินดีต้อนรับ</h1>
+      <p>Match the fruit to the word. จับคู่ผลไม้กับคำศัพท์ภาษาอังกฤษ</p>
+      <div class="rules">
+        <ul>
+          <li>Start with <b>3 fruits</b> → each round adds more. (เริ่ม 3 ผลไม้ แล้วเพิ่มทีละรอบ)</li>
+          <li><b>3 lives</b> only! ผิดได้ 3 ครั้ง</li>
+          <li>Correct = +10 points & praise (ได้คะแนน + คำชม)</li>
+          <li>High Score is saved on your device (บันทึกคะแนนสูงสุดในเครื่อง)</li>
+        </ul>
+      </div>
+      <button class="btn primary" id="btn-start" style="font-size:20px;padding:14px 22px">▶ Start / เริ่มเกม</button>
+    </div>
+  </div>
+
+  <div id="gameOverOverlay" class="overlay" style="display:none" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h1>💥 Game Over</h1>
+      <p><span id="finalScore">0</span> points • คะแนน</p>
+      <p style="margin-top:10px">High Score: <b><span id="finalHigh">0</span></b></p>
+      <button class="btn primary" id="btn-try-again" style="font-size:20px;padding:14px 22px;margin-top:12px">↻ Retry เล่นอีกครั้ง</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" aria-live="polite">Good job! เยี่ยมมาก!</div>
+
+  <script>
+  // ---------- Vocabulary Pool (Emoji + English + Thai) ----------
+  const POOL = [
+    { id:"apple", emoji:"🍎", en:"apple", th:"แอปเปิล" },
+    { id:"banana", emoji:"🍌", en:"banana", th:"กล้วย" },
+    { id:"grape", emoji:"🍇", en:"grape", th:"องุ่น" },
+    { id:"orange", emoji:"🍊", en:"orange", th:"ส้ม" },
+    { id:"strawberry", emoji:"🍓", en:"strawberry", th:"สตรอว์เบอร์รี" },
+    { id:"watermelon", emoji:"🍉", en:"watermelon", th:"แตงโม" },
+    { id:"pineapple", emoji:"🍍", en:"pineapple", th:"สับปะรด" },
+    { id:"cherries", emoji:"🍒", en:"cherry", th:"เชอร์รี" },
+    { id:"lemon", emoji:"🍋", en:"lemon", th:"เลมอน/มะนาวฝรั่ง" },
+    { id:"peach", emoji:"🍑", en:"peach", th:"พีช" },
+    { id:"pear", emoji:"🍐", en:"pear", th:"แพร์" },
+    { id:"mango", emoji:"🥭", en:"mango", th:"มะม่วง" },
+    { id:"blueberries", emoji:"🫐", en:"blueberry", th:"บลูเบอร์รี" },
+    { id:"kiwi", emoji:"🥝", en:"kiwi", th:"กีวี" },
+    { id:"coconut", emoji:"🥥", en:"coconut", th:"มะพร้าว" },
+    { id:"melon", emoji:"🍈", en:"melon", th:"เมลอน" },
+    { id:"durian", emoji:"🟡", en:"durian (use 🍈)", th:"ทุเรียน (ใช้ไอคอนใกล้เคียง)" },
+    { id:"papaya", emoji:"🟠", en:"papaya", th:"มะละกอ" },
+    { id:"lychee", emoji:"🔴", en:"lychee", th:"ลิ้นจี่" },
+    { id:"rambutan", emoji:"🧶", en:"rambutan", th:"เงาะ" }
+  ];
+  // Note: Some tropical fruits don't have a dedicated emoji; we use colorful dots as placeholders.
+
+  // ---------- Utilities ----------
+  const $ = sel => document.querySelector(sel);
+  function shuffle(arr){
+    for(let i=arr.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]] }
+    return arr;
+  }
+
+  // ---------- Game State ----------
+  const LS_KEY = 'fruitMatchHighScoreV1';
+  let score=0, high= Number(localStorage.getItem(LS_KEY) || 0);
+  let lives=3, round=1, showingThai=true;
+  let targetCount=3; // starts with 3, increases each round
+  let roundSet = []; // chosen items for this round
+  let selectedFruit=null, selectedWord=null;
+
+  // ---------- DOM refs ----------
+  const scoreEl=$('#score');
+  const highEl=$('#high');
+  const roundEl=$('#round');
+  const livesEl=$('#lives');
+  const emojiGrid=$('#emojiGrid');
+  const wordGrid=$('#wordGrid');
+  const toastEl=$('#toast');
+
+  highEl.textContent = high;
+
+  // ---------- Toast ----------
+  function toast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    setTimeout(()=>toastEl.classList.remove('show'), 900);
+  }
+
+  // ---------- Lives ----------
+  function renderLives(){
+    livesEl.textContent = '❤️'.repeat(lives) + '🖤'.repeat(3-lives);
+  }
+
+  // ---------- Build Round ----------
+  function newRound(){
+    roundEl.textContent = round;
+    selectedFruit = null; selectedWord=null;
+
+    // pick targetCount items from pool
+    roundSet = shuffle(POOL.slice()).slice(0, Math.min(targetCount, POOL.length));
+
+    // Render emoji cards
+    emojiGrid.innerHTML = '';
+    roundSet.forEach(item => {
+      const div=document.createElement('button');
+      div.className='card emoji';
+      div.setAttribute('data-id', item.id);
+      div.setAttribute('aria-label', item.en);
+      div.innerHTML = `<div style="font-size:48px">${item.emoji}</div>`;
+      div.addEventListener('click', ()=>selectFruit(div, item));
+      emojiGrid.appendChild(div);
+    });
+
+    // Render word cards (shuffled)
+    wordGrid.innerHTML='';
+    shuffle(roundSet.slice()).forEach(item => {
+      const div=document.createElement('button');
+      div.className='card word';
+      div.setAttribute('data-id', item.id);
+      div.innerHTML = `<div class="en">${item.en}</div><div class="th" style="display:${showingThai?'block':'none'}">${item.th}</div>`;
+      div.addEventListener('click', ()=>selectWord(div, item));
+      wordGrid.appendChild(div);
+    });
+  }
+
+  function selectFruit(el, item){
+    if(el.classList.contains('matched')) return;
+    document.querySelectorAll('.emoji.selected').forEach(x=>x.classList.remove('selected'));
+    el.classList.add('selected');
+    selectedFruit = { el, item };
+    checkPair();
+  }
+  function selectWord(el, item){
+    if(el.classList.contains('matched')) return;
+    document.querySelectorAll('.word.selected').forEach(x=>x.classList.remove('selected'));
+    el.classList.add('selected');
+    selectedWord = { el, item };
+    checkPair();
+  }
+
+  function checkPair(){
+    if(!selectedFruit || !selectedWord) return;
+    const ok = selectedFruit.item.id === selectedWord.item.id;
+    if(ok){
+      // Correct
+      selectedFruit.el.classList.add('matched');
+      selectedWord.el.classList.add('matched');
+      selectedFruit.el.classList.remove('selected');
+      selectedWord.el.classList.remove('selected');
+      score += 10;
+      scoreEl.textContent = score;
+      if(score>high){ high=score; localStorage.setItem(LS_KEY, String(high)); highEl.textContent=high; }
+      toast('Good job! เยี่ยมมาก!');
+      // Check if round cleared
+      const remaining = emojiGrid.querySelectorAll('.card:not(.matched)').length;
+      if(remaining===0){
+        // next round
+        round++;
+        targetCount = Math.min(targetCount+1, POOL.length);
+        setTimeout(()=>{
+          toast('Level up! เก่งมาก!');
+          newRound();
+        }, 350);
+      }
+    } else {
+      // Wrong
+      [selectedFruit.el, selectedWord.el].forEach(el=>{ el.classList.add('shake'); setTimeout(()=>el.classList.remove('shake'), 360); });
+      toast('Oops! ลองอีกครั้ง!');
+      lives -= 1; if(lives<0) lives=0; renderLives();
+      if(lives===0){ endGame(); return; }
+      // clear selection only
+      selectedFruit.el.classList.remove('selected');
+      selectedWord.el.classList.remove('selected');
+    }
+    // reset selection
+    selectedFruit=null; selectedWord=null;
+  }
+
+  // ---------- Game Flow ----------
+  function startGame(){
+    score=0; lives=3; round=1; targetCount=3; showingThai=true;
+    scoreEl.textContent = score; roundEl.textContent = round; renderLives();
+    $('#startOverlay').style.display='none';
+    $('#gameOverOverlay').style.display='none';
+    newRound();
+  }
+
+  function endGame(){
+    $('#finalScore').textContent = score;
+    $('#finalHigh').textContent = high;
+    $('#gameOverOverlay').style.display='flex';
+  }
+
+  // ---------- Controls ----------
+  $('#btn-start').addEventListener('click', startGame);
+  $('#btn-try-again').addEventListener('click', startGame);
+  $('#btn-restart').addEventListener('click', startGame);
+  $('#btn-hint').addEventListener('click', ()=>{
+    showingThai = !showingThai;
+    document.querySelectorAll('.card.word .th').forEach(el=>{
+      el.style.display = showingThai ? 'block' : 'none';
+    });
+  });
+
+  // Keyboard accessibility: Enter/Space triggers click for focused buttons (default behaves so)
+
+  // Preload high score
+  highEl.textContent = high;
+
+  // Keep overlays focusable for accessibility
+  document.addEventListener('keydown', (e)=>{
+    if(e.key==='Enter' && $('#startOverlay').style.display!=='none') startGame();
+  });
+  </script>
+</body>
+</html>
